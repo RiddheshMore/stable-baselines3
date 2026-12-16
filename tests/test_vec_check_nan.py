@@ -57,3 +57,22 @@ def test_check_nan():
     env.step(np.array([[0, 1], [0, 1]]))
 
     env.reset()
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+@pytest.mark.parametrize("action, invalid", [(1, "nan"), (-1, "inf")])
+def test_check_terminal_observation(truncated, action, invalid):
+    """The valid reset observation must not hide an invalid final observation."""
+
+    class OneStepEnv(NanAndInfEnv):
+        def step(self, action):
+            obs, reward, _, _, info = super().step(action)
+            return obs, reward, not truncated, truncated, info
+
+    env = VecCheckNan(DummyVecEnv([OneStepEnv]), raise_exception=True)
+    try:
+        env.reset()
+        with pytest.raises(ValueError, match=f"found {invalid} in terminal_observation"):
+            env.step(np.array([[action]]))
+    finally:
+        env.close()

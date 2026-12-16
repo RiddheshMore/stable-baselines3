@@ -38,6 +38,13 @@ class VecCheckNan(VecEnvWrapper):
     def step_wait(self) -> VecEnvStepReturn:
         observations, rewards, dones, infos = self.venv.step_wait()
         self._check_val(event="step_wait", observations=observations, rewards=rewards, dones=dones)
+        # On automatic reset, observations already belong to the next episode.
+        for idx in np.flatnonzero(dones):
+            if "terminal_observation" in infos[idx]:
+                terminal_obs = infos[idx]["terminal_observation"]
+                if np.isscalar(terminal_obs):
+                    terminal_obs = np.asarray(terminal_obs)
+                self._check_val(event="step_wait", terminal_observation=terminal_obs)
         self._observations = observations
         return observations, rewards, dones, infos
 
